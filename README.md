@@ -1,24 +1,35 @@
 # AI Chess Arena
 
-A chess arena for testing language models through move-only prompts.
+A Flask chess arena for playing against six AI providers or watching two providers play each other.
 
-## Current starter features
-- Responsive chessboard with legal human moves
-- Move history, board flip, and new-game controls
-- Flask backend with health and provider-key presence checks
-- Provider checks never expose secret values
+## Modes
+
+- **You vs AI:** you play White using legal chess moves; the selected provider plays Black.
+- **AI vs AI:** choose a White provider and a Black provider and watch them play.
+- **Permissive AI moves:** AI moves are not checked for chess legality. If an AI names an empty source square, the piece type it returned appears on the destination square. AI moves are still recorded in the move list.
+
+## Six supported providers
+
+OpenAI, Google Gemini, Groq, OpenRouter, Cloudflare Workers AI, and Cohere.
+
+## Provider configuration
+
+Set the provider API keys as **server-side environment variables** in Render. Cloudflare also requires `CLOUDFLARE_ACCOUNT_ID`. Optional model environment variables let you change the default model IDs; see `.env.example`.
+
+Never put real API keys in GitHub, browser JavaScript, or chat messages. Do not enable paid API billing or use paid API credits without a parent or guardian's permission. Provider availability, model IDs, rate limits, and pricing can change; a key being present does not guarantee the provider account can call the selected model.
+
+## AI memory behavior
+
+Each AI has its own server-side conversation for the game. The initial prompt contains the starting position and rules once. On later turns, that AI receives only `Your turn. Make a chess move.` The server retains the provider conversation history and does not send updated board positions or move lists to the AI.
 
 ## Run locally
-1. Install Python 3.11 or newer.
-2. Create a virtual environment.
-3. Run `pip install -r requirements.txt`.
-4. Copy `.env.example` to `.env` and add keys only to your local private environment.
-5. Run `python app.py` and open http://127.0.0.1:10000.
 
-## Render
-Create a new Web Service from this repository. Render can use the included `render.yaml`. Add provider secrets under the service's Environment settings.
+```bash
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -r requirements.txt
+cp .env.example .env
+python app.py
+```
 
-## Planned next step
-Implement persistent per-game provider conversations. Each model receives the initial chess instructions and starting position once. On later turns it receives only a short turn prompt, not updated FEN, board state, legal moves, or move history. Human moves remain legal. AI output parsing and the permissive illegal-move interpreter will be implemented separately.
-
-Never commit real API keys. Do not expose keys in browser JavaScript.
+Add real secrets to your local `.env` file only (it is gitignored), or to Render's environment settings. The site uses `PORT` supplied by Render.
