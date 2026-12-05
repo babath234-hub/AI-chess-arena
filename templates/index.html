@@ -34,15 +34,16 @@
       <section class="card">
         <p class="eyebrow">GAME SETUP</p>
         <label for="mode">Game mode</label>
-        <select id="mode"><option value="human">You vs AI</option><option value="spectate">AI vs AI (watch)</option></select>
+  <select id="mode"><option value="human">You vs AI</option><option value="spectate">AI vs AI (watch)</option></select>
         <label for="whiteProvider" id="whiteLabel">Your opponent</label>
         <select id="whiteProvider" class="provider-select">
-          <option>OpenAI</option><option>Google Gemini</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
+          <option>Fake ChatGPT (Free)</option><option>OpenAI</option><option>Google Gemini</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
         </select>
         <label for="blackProvider" id="blackLabel">AI playing Black</label>
         <select id="blackProvider" class="provider-select">
-          <option>Google Gemini</option><option>OpenAI</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
+          <option>Fake ChatGPT (Free)</option><option>Google Gemini</option><option>OpenAI</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
         </select>
+
         <button id="startBtn" class="primary">Start game</button>
         <p id="setupNote" class="muted">Choose an AI, or let two AIs play each other.</p>
       </section>
