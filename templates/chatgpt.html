@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatGPT Chess Arena (Permissive Edition)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #212121; color: #ececec; display: flex; height: 100vh; overflow: hidden; }
+
+    /* Left Panel: Chessboard */
+    .board-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #171717;
+      padding: 20px;
+      border-right: 1px solid #2f2f2f;
+    }
+    .board-header { margin-bottom: 14px; text-align: center; }
+    .board-header h2 { font-size: 1.2rem; font-weight: 600; }
+    .board-header p { font-size: 0.85rem; color: #9b9b9b; margin-top: 4px; }
+
+    .chessboard {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: min(72vw, 480px);
+      height: min(72vw, 480px);
+      border: 4px solid #3a3a3a;
+      border-radius: 6px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .square {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(24px, 4.5vw, 38px);
+      position: relative;
+      cursor: pointer;
+    }
+    .light { background: #ebecd0; color: #111; }
+    .dark { background: #739552; color: #111; }
+    .square.selected { outline: 3px solid #f59e0b; outline-offset: -3px; }
+    .coord {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.65;
+    }
+    .coord-rank { top: 2px; left: 4px; }
+    .coord-file { bottom: 2px; right: 4px; }
+
+    /* Right Panel: ChatGPT Interface */
+    .chat-panel {
+      width: 440px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #212121;
+    }
+    .chat-topbar {
+      padding: 14px 18px;
+      border-bottom: 1px solid #2f2f2f;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .model-badge { font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; background: #10a37f; border-radius: 50%; }
+    .reset-btn {
+      background: #2f2f2f; color: #ececec; border: 1px solid #424242;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+    }
+    .reset-btn:hover { background: #3a3a3a; }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .msg { max-width: 88%; padding: 12px 15px; border-radius: 14px; line-height: 1.45; font-size: 0.92rem; }
+    .msg.user { align-self: flex-end; background: #2f2f2f; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.bot { align-self: flex-start; background: #2a2a2a; border: 1px solid #383838; border-bottom-left-radius: 4px; }
+    .illegal-tag {
+      display: inline-block;
+      background: #dc2626;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .input-area {
+      padding: 14px;
+      border-top: 1px solid #2f2f2f;
+      display: flex;
+      gap: 8px;
+    }
+    .input-area input {
+      flex: 1;
+      background: #2f2f2f;
+      border: 1px solid #444;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 10px;
+      outline: none;
+      font-size: 0.92rem;
+    }
+    .input-area input:focus { border-color: #10a37f; }
+    .input-area button {
+      background: #10a37f;
+      color: #fff;
+      border: none;
+      padding: 0 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .input-area button:hover { background: #0e8f6f; }
+  </style>
+</head>
+<body>
+
+  <div class="board-panel">
+    <div class="board-header">
+      <h2>ChessGPT (No-API Edition)</h2>
+      <p>Click squares to move or type moves like <b>e4</b>, <b>Nf3</b> in chat</p>
+    </div>
+    <div id="board" class="chessboard"></div>
+  </div>
+
+  <div class="chat-panel">
+    <div class="chat-topbar">
+      <div class="model-badge"><span class="dot"></span> ChatGPT-Chess 4o</div>
+      <button class="reset-btn" onclick="sendText('new game')">New Game</button>
+    </div>
+
+    <div id="messages" class="messages">
+      <div class="msg bot">
+        Certainly! I'm ready to play chess as Black. Note that I am strictly configured for chess and cannot answer general trivia. Make your first move as White!
+      </div>
+    </div>
+
+    <form class="input-area" onsubmit="handleSubmit(event)">
+      <input id="chatInput" type="text" placeholder="Type a move (e.g. e4) or ask a question..." autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <script>
+    const UNICODE_PIECES = {
+      wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
+      bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟"
+    };
+
+    const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const ranks = ["8", "7", "6", "5", "4", "3", "2", "1"];
+
+    let boardState = {
+      a8:"bR", b8:"bN", c8:"bB", d8:"bQ", e8:"bK", f8:"bB", g8:"bN", h8:"bR",
+      a7:"bP", b7:"bP", c7:"bP", d7:"bP", e7:"bP", f7:"bP", g7:"bP", h7:"bP",
+      a2:"wP", b2:"wP", c2:"wP", d2:"wP", e2:"wP", f2:"wP", g2:"wP", h2:"wP",
+      a1:"wR", b1:"wN", c1:"wB", d1:"wQ", e1:"wK", f1:"wB", g1:"wN", h1:"wR"
+    };
+
+    let selectedSquare = null;
+
+    function renderBoard() {
+      const boardEl = document.getElementById("board");
+      boardEl.innerHTML = "";
+
+      ranks.forEach((rank, rIdx) => {
+        files.forEach((file, fIdx) => {
+          const sq = file + rank;
+          const div = document.createElement("div");
+          const isLight = (rIdx + fIdx) % 2 === 0;
+          div.className = `square ${isLight ? "light" : "dark"} ${selectedSquare === sq ? "selected" : ""}`;
+          div.onclick = () => onSquareClick(sq);
+
+          if (fIdx === 0) {
+            const rLabel = document.createElement("span");
+            rLabel.className = "coord coord-rank";
+            rLabel.textContent = rank;
+            div.appendChild(rLabel);
+          }
+          if (rIdx === 7) {
+            const fLabel = document.createElement("span");
+            fLabel.className = "coord coord-file";
+            fLabel.textContent = file;
+            div.appendChild(fLabel);
+          }
+
+          if (boardState[sq]) {
+            const pieceSpan = document.createElement("span");
+            pieceSpan.textContent = UNICODE_PIECES[boardState[sq]] || "";
+            div.appendChild(pieceSpan);
+          }
+
+          boardEl.appendChild(div);
+        });
+      });
+    }
+
+    function onSquareClick(sq) {
+      if (!selectedSquare) {
+        if (boardState[sq] && boardState[sq].startsWith("w")) {
+          selectedSquare = sq;
+          renderBoard();
+        }
+        return;
+      }
+
+      if (selectedSquare === sq) {
+        selectedSquare = null;
+        renderBoard();
+        return;
+      }
+
+      const uciMove = selectedSquare + sq;
+      selectedSquare = null;
+      renderBoard();
+      sendText(uciMove);
+    }
+
+    function appendMessage(text, sender, isIllegal = false) {
+      const messages = document.getElementById("messages");
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+
+      if (isIllegal) {
+        const badge = document.createElement("div");
+        badge.className = "illegal-tag";
+        badge.textContent = "ILLEGAL MOVE HALLUCINATED";
+        div.appendChild(badge);
+      }
+
+      const body = document.createElement("div");
+      body.innerHTML = text.replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
+      div.appendChild(body);
+
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function applyPermissiveIllegalMove(moveStr) {
+      // Parses moves like "Nf6", "Qxe2", or "Rd5" and places the Black piece onto the target square
+      const match = moveStr.match(/^([KQRBN])?x?([a-h][1-8])/);
+      if (!match) return;
+      const pieceLetter = match[1] || "P";
+      const targetSq = match[2];
+      boardState[targetSq] = "b" + pieceLetter;
+    }
+
+    async function sendText(text) {
+      if (!text.trim()) return;
+      appendMessage(text, "user");
+
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+
+      if (data.board) {
+        boardState = data.board;
+      }
+      if (data.is_illegal && data.move) {
+        applyPermissiveIllegalMove(data.move);
+      }
+
+      renderBoard();
+      appendMessage(data.message, "bot", data.is_illegal);
+    }
+
+    function handleSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const text = input.value;
+      input.value = "";
+      sendText(text);
+    }
+
+    renderBoard();
+  </script>
+</body>
+</html>
