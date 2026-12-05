@@ -79,9 +79,9 @@ def provider_reply(name, messages):
                 raise RuntimeError("Cloudflare Account ID is missing from server environment variables.")
             url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
             headers = {"Authorization": f"Bearer {key}"}
-        data = post_json(url, headers, {
-            "model": model, "messages": messages, "temperature": 0.7, "max_tokens": 120
-        })
+        payload = {"model": model, "messages": messages, "temperature": 0.7}
+        payload["max_completion_tokens" if name == "OpenAI" else "max_tokens"] = 120
+        data = post_json(url, headers, payload)
         return data["choices"][0]["message"]["content"]
 
     if name == "Google Gemini":
