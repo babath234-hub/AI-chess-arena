@@ -1,3 +1,4 @@
+import chess
 import FakeChatGPTChessBot
 import json
 import os
@@ -326,5 +327,22 @@ def stop_game():
     return jsonify({"ok": True})
 
 
+# --- Put at the top of app.py ---
+from fake_chatgpt_bot
+fake_bot = FakeChatGPTChessBot(chaos_rate=0.30)
+
+@app.route("/chatgpt")
+def chatgpt_page():
+    return render_template("chatgpt.html")
+
+@app.route("/chat", methods=["POST"])
+def chatgpt_api():
+    user_msg = request.json.get("message", "")
+    result = fake_bot.respond(user_msg)
+    result["board"] = {
+        chess.square_name(sq): ("w" if p.color else "b") + p.symbol().upper()
+        for sq, p in fake_bot.board.piece_map().items()
+    }
+    return jsonify(result)
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
