@@ -10,15 +10,12 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/">♟ AI Chess Arena</a>
-    <span class="status"><i></i> Arena online</span>
+    <span class="status"><i></i> Six AI providers</span>
   </header>
   <main class="layout">
     <section class="game-panel">
       <div class="panel-heading">
-        <div>
-          <p class="eyebrow">THE BATTLEFIELD</p>
-          <h1>Choose your opponent</h1>
-        </div>
+        <div><p class="eyebrow">THE BATTLEFIELD</p><h1>AI Chess Arena</h1></div>
         <span class="pill">BETA</span>
       </div>
       <div class="board-wrap">
@@ -29,20 +26,25 @@
       <div class="board-actions">
         <button id="resetBtn" class="secondary">New game</button>
         <button id="flipBtn" class="secondary">Flip board</button>
+        <button id="pauseBtn" class="secondary" disabled>Pause AI match</button>
       </div>
+      <p class="muted footnote">AI moves are intentionally permissive: an AI can move illegally. If its source square is empty, the piece it names appears on the destination.</p>
     </section>
     <aside class="side-panel">
       <section class="card">
         <p class="eyebrow">GAME SETUP</p>
         <label for="mode">Game mode</label>
         <select id="mode"><option value="human">You vs AI</option><option value="spectate">AI vs AI (watch)</option></select>
-        <label for="provider">AI opponent</label>
-        <select id="provider">
-          <option>OpenAI</option><option>Google Gemini</option><option>Groq</option>
-          <option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
+        <label for="whiteProvider" id="whiteLabel">Your opponent</label>
+        <select id="whiteProvider" class="provider-select">
+          <option>OpenAI</option><option>Google Gemini</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
+        </select>
+        <label for="blackProvider" id="blackLabel">AI playing Black</label>
+        <select id="blackProvider" class="provider-select">
+          <option>Google Gemini</option><option>OpenAI</option><option>Groq</option><option>OpenRouter</option><option>Cloudflare Workers AI</option><option>Cohere</option>
         </select>
         <button id="startBtn" class="primary">Start game</button>
-        <p id="setupNote" class="muted">The board is ready. AI connections are being set up.</p>
+        <p id="setupNote" class="muted">Choose an AI, or let two AIs play each other.</p>
       </section>
       <section class="card">
         <div class="moves-heading"><p class="eyebrow">MOVE HISTORY</p><span id="moveCount">0 moves</span></div>
@@ -50,12 +52,12 @@
       </section>
       <section class="card">
         <p class="eyebrow">GAME STATUS</p>
-        <p id="gameStatus" class="game-status">White to move</p>
-        <p id="selectionHint" class="muted">Select a white piece, then its destination.</p>
+        <p id="gameStatus" class="game-status">Ready to start</p>
+        <p id="selectionHint" class="muted">Start a game to begin.</p>
       </section>
     </aside>
   </main>
-  <footer>AI Chess Arena · A place to test how AI models play chess</footer>
+  <footer>AI Chess Arena · Watch six AI providers try to remember the board</footer>
   <script src="/static/app.js"></script>
 </body>
 </html>
