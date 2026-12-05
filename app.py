@@ -29,10 +29,13 @@ START_BOARD = ["rnbqkbnr", "pppppppp", "........", "........", "........", "....
 
 
 def configured(name):
+    if name == "Fake ChatGPT (Free)":
+        return True
     p = PROVIDERS[name]
     return bool(os.getenv(p["key"])) and (
         name != "Cloudflare Workers AI" or bool(os.getenv("CLOUDFLARE_ACCOUNT_ID"))
     )
+
 
 
 def model_for(name):
@@ -56,10 +59,17 @@ def post_json(url, headers, payload):
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Could not reach provider: {exc.reason}") from exc
 
-
 def provider_reply(name, messages):
+    if name == "Fake ChatGPT (Free)":
+        system_msg = messages[0]["content"] if messages else ""
+        color = "w" if "playing as White" in system_msg else "b"
+        if len(messages) <= 2:
+            arena_fake_bot.reset()
+        return arena_fake_bot.get_arena_json_move(color=color)
+
     p = PROVIDERS[name]
     key = os.getenv(p["key"])
+
     model = model_for(name)
     if not key:
         raise RuntimeError(f"{name} API key is not configured on the server.")
