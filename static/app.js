@@ -92,7 +92,7 @@
       const data=await send("/api/game/ai-turn",{game_id:gameId});
       setState(data);
       const m=data.move;
-      hintEl.textContent=m.provider+" played "+m.piece+" "+m.from+" to "+m.to+(m.created+" "==="true"?" (a piece appeared on the destination).":(m.created?" (a piece appeared on the destination).":".")); 
+      hintEl.textContent=m.provider+" played "+m.piece+" "+m.from+" to "+m.to+(m.created ? " (a piece appeared on the destination)." : "."); 
       busy=false;render();
       if (mode==="spectate" && running && !data.finished) { await new Promise(resolve=>setTimeout(resolve,850)); return aiTurn(); }
       if (data.finished) { running=false;pauseBtn.disabled=true;statusEl.textContent="Match reached the 200-move limit"; }
@@ -103,8 +103,11 @@
     document.getElementById("whiteLabel").textContent=watching?"White AI":"Your opponent";
     document.getElementById("blackLabel").textContent="Black AI";
     blackEl.disabled=false;
+    document.getElementById("blackLabel").hidden=!watching;
+    blackEl.hidden=!watching;
     hintEl.textContent=watching?"Choose two AIs to watch them play.":"You play White against the selected AI as Black.";
   });
+  modeEl.dispatchEvent(new Event("change"));
   startBtn.addEventListener("click",async()=>{
     running=false;busy=true;startBtn.disabled=true;pauseBtn.disabled=true;mode=modeEl.value;
     hintEl.textContent="Starting game and checking provider settings…";
