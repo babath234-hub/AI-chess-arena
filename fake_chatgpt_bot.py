@@ -83,7 +83,70 @@ class FakeChatGPTChessBot:
         ]
         return san, random.choice(comments)
 
-    def respond(self, user_input: str) -> dict:
+       def get_arena_json_move(self, color: str = "b") -> str:
+        """
+        Generates a move in the exact JSON format AI-chess-arena expects:
+        {"piece":"N","from":"g8","to":"f6"}
+        70% legal moves from the starting/current board, 30% classic ChatGPT hallucinations!
+        """
+        import json
+        turn_color = chess.WHITE if color == "w" else chess.BLACK
+        self.board.turn = turn_color
+
+        # 30% chance: classic ChatGPT illegal hallucination
+        if random.random() < self.chaos_rate:
+            all_squares = list(chess.SQUARES)
+            own_squares = [sq for sq in all_squares if self.board.color_at(sq) == turn_color]
+            empty_squares = [sq for sq in all_squares if self.board.piece_at(sq) is None]
+
+            trick = random.choice(["phantom_spawn", "teleport", "friendly_fire"])
+
+            # 1. Phantom spawn (names an empty source square so AI-chess-arena spawns a piece!)
+            if trick == "phantom_spawn" and len(empty_squares) >= 2:
+                src, dst = random.sample(empty_squares, 2)
+                piece = random.choice(["N", "B", "R", "Q"])
+                return json.dumps({
+                    "piece": piece,
+                    "from": chess.square_name(src),
+                    "to": chess.square_name(dst)
+                })
+
+            # 2. Friendly fire (captures one of its own pieces)
+            if trick == "friendly_fire" and len(own_squares) >= 2:
+                src, dst = random.sample(own_squares, 2)
+                p = self.board.piece_at(src)
+                return json.dumps({
+                    "piece": p.symbol().upper(),
+                    "from": chess.square_name(src),
+                    "to": chess.square_name(dst)
+                })
+
+            # 3. Teleport (jumps a piece anywhere ignoring blockers)
+            if own_squares and empty_squares:
+                src = random.choice(own_squares)
+                dst = random.choice(empty_squares)
+                p = self.board.piece_at(src)
+                return json.dumps({
+                    "piece": p.symbol().upper(),
+                    "from": chess.square_name(src),
+                    "to": chess.square_name(dst)
+                })
+
+        # 70% chance: pick a legal move
+        legal_moves = list(self.board.legal_moves)
+        if legal_moves:
+            chosen = random.choice(legal_moves)
+            p = self.board.piece_at(chosen.from_square)
+            piece_letter = p.symbol().upper() if p else "P"
+            self.board.push(chosen)
+            return json.dumps({
+                "piece": piece_letter,
+                "from": chess.square_name(chosen.from_square),
+                "to": chess.square_name(chosen.to_square)
+            })
+
+        return json.dumps({"piece": "Q", "from": "d8", "to": "h4"})
+ def respond(self, user_input: str) -> dict:
         text = user_input.strip()
 
         if text.lower() in {"reset", "new game"}:
