@@ -1,5 +1,5 @@
 import chess
-import FakeChatGPTChessBot
+from fake_chatgpt_bot import FakeChatGPTChessBot
 import json
 import os
 import re
