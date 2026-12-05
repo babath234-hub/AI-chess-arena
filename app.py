@@ -328,7 +328,7 @@ def stop_game():
 
 
 # --- Put at the top of app.py ---
-from fake_chatgpt_bot
+from fake_chatgpt_bot import FakeChatGPTChessBot
 fake_bot = FakeChatGPTChessBot(chaos_rate=0.30)
 
 @app.route("/chatgpt")
