@@ -1,12 +1,11 @@
+import json
 import random
 import re
 import chess
 
+
 class FakeChatGPTChessBot:
-    def __init__(self, chaos_rate: float = 0.25):
-        """
-        chaos_rate: Probability (0.0 to 1.0) of making a classic LLM illegal move.
-        """
+    def __init__(self, chaos_rate: float = 0.30):
         self.chaos_rate = chaos_rate
         self.board = chess.Board()
 
@@ -17,7 +16,6 @@ class FakeChatGPTChessBot:
         cleaned = text.strip()
         if cleaned.lower() in {"reset", "new game", "start", "resign"}:
             return True
-        # Matches standard algebraic notation (e.g., e4, Nf3, O-O, exd5, e8=Q) or UCI (e2e4)
         san_pattern = r"^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?|[a-h][1-8][a-h][1-8][qrbn]?)$"
         return bool(re.match(san_pattern, cleaned))
 
@@ -30,21 +28,18 @@ class FakeChatGPTChessBot:
         return random.choice(refusals)
 
     def _generate_illegal_move(self) -> tuple[str, str]:
-        """Generates a realistic ChatGPT-style hallucinated move."""
         turn = self.board.turn
         all_squares = list(chess.SQUARES)
         own_squares = [sq for sq in all_squares if self.board.color_at(sq) == turn]
         empty_squares = [sq for sq in all_squares if self.board.piece_at(sq) is None]
 
-        trick = random.choice(["phantom_spawn", "teleport", "friendly_fire", "ignore_check"])
+        trick = random.choice(["phantom_spawn", "teleport", "friendly_fire"])
 
-        # 1. Phantom piece spawn (matches AI-chess-arena's empty-square rule)
         if trick == "phantom_spawn" and empty_squares:
             piece = random.choice(["N", "B", "R", "Q"])
             target = chess.square_name(random.choice(empty_squares))
             return f"{piece}{target}", "A bold positional redeployment from the reserves!"
 
-        # 2. Friendly fire (capturing one of its own pieces)
         if trick == "friendly_fire" and len(own_squares) >= 2:
             attacker_sq, victim_sq = random.sample(own_squares, 2)
             piece = self.board.piece_at(attacker_sq)
@@ -52,7 +47,6 @@ class FakeChatGPTChessBot:
             target = chess.square_name(victim_sq)
             return f"{symbol}x{target}", "Consolidating material on that square for maximum synergy."
 
-        # 3. Teleporting a piece across the board ignoring blockers
         if trick == "teleport" and own_squares and empty_squares:
             from_sq = random.choice(own_squares)
             to_sq = random.choice(empty_squares)
@@ -60,7 +54,6 @@ class FakeChatGPTChessBot:
             symbol = "" if piece.piece_type == chess.PAWN else piece.symbol().upper()
             return f"{symbol}{chess.square_name(to_sq)}", "Controlling the long diagonal with an unexpected jump."
 
-        # 4. Fallback: random square jump
         target = chess.square_name(random.choice(all_squares))
         return f"Q{target}", "Activating the queen early to seize the initiative!"
 
@@ -69,7 +62,6 @@ class FakeChatGPTChessBot:
         if not legal_moves:
             return "", "Good game! There are no legal moves left on the board."
 
-        # Prefer captures or checks slightly so it plays somewhat plausibly
         tactical = [m for m in legal_moves if self.board.is_capture(m) or self.board.gives_check(m)]
         chosen = random.choice(tactical) if (tactical and random.random() < 0.6) else random.choice(legal_moves)
         san = self.board.san(chosen)
@@ -83,17 +75,11 @@ class FakeChatGPTChessBot:
         ]
         return san, random.choice(comments)
 
-       def get_arena_json_move(self, color: str = "b") -> str:
-        """
-        Generates a move in the exact JSON format AI-chess-arena expects:
-        {"piece":"N","from":"g8","to":"f6"}
-        70% legal moves from the starting/current board, 30% classic ChatGPT hallucinations!
-        """
-        import json
+    def get_arena_json_move(self, color: str = "b") -> str:
+        """Generates a move in the exact JSON format AI-chess-arena expects."""
         turn_color = chess.WHITE if color == "w" else chess.BLACK
         self.board.turn = turn_color
 
-        # 30% chance: classic ChatGPT illegal hallucination
         if random.random() < self.chaos_rate:
             all_squares = list(chess.SQUARES)
             own_squares = [sq for sq in all_squares if self.board.color_at(sq) == turn_color]
@@ -101,7 +87,6 @@ class FakeChatGPTChessBot:
 
             trick = random.choice(["phantom_spawn", "teleport", "friendly_fire"])
 
-            # 1. Phantom spawn (names an empty source square so AI-chess-arena spawns a piece!)
             if trick == "phantom_spawn" and len(empty_squares) >= 2:
                 src, dst = random.sample(empty_squares, 2)
                 piece = random.choice(["N", "B", "R", "Q"])
@@ -111,7 +96,6 @@ class FakeChatGPTChessBot:
                     "to": chess.square_name(dst)
                 })
 
-            # 2. Friendly fire (captures one of its own pieces)
             if trick == "friendly_fire" and len(own_squares) >= 2:
                 src, dst = random.sample(own_squares, 2)
                 p = self.board.piece_at(src)
@@ -121,7 +105,6 @@ class FakeChatGPTChessBot:
                     "to": chess.square_name(dst)
                 })
 
-            # 3. Teleport (jumps a piece anywhere ignoring blockers)
             if own_squares and empty_squares:
                 src = random.choice(own_squares)
                 dst = random.choice(empty_squares)
@@ -132,7 +115,6 @@ class FakeChatGPTChessBot:
                     "to": chess.square_name(dst)
                 })
 
-        # 70% chance: pick a legal move
         legal_moves = list(self.board.legal_moves)
         if legal_moves:
             chosen = random.choice(legal_moves)
@@ -146,7 +128,8 @@ class FakeChatGPTChessBot:
             })
 
         return json.dumps({"piece": "Q", "from": "d8", "to": "h4"})
- def respond(self, user_input: str) -> dict:
+
+    def respond(self, user_input: str) -> dict:
         text = user_input.strip()
 
         if text.lower() in {"reset", "new game"}:
@@ -158,7 +141,6 @@ class FakeChatGPTChessBot:
                 "message": "Certainly! I've reset the board to the starting position. You play White—go ahead with your first move!"
             }
 
-        # Block trivia / general chat questions
         if not self._is_chess_move_or_command(text):
             return {
                 "type": "refusal",
@@ -167,7 +149,6 @@ class FakeChatGPTChessBot:
                 "message": self._refuse_off_topic(text)
             }
 
-        # Parse the human player's move (strictly legal for the human)
         try:
             try:
                 user_move = self.board.parse_san(text)
@@ -190,7 +171,6 @@ class FakeChatGPTChessBot:
                 "message": f"Game over! Result: {self.board.result()}. Type `new game` to play again!"
             }
 
-        # Decide whether the bot plays legally or hallucinates an illegal move
         if random.random() < self.chaos_rate:
             bot_move, commentary = self._generate_illegal_move()
             is_illegal = True
@@ -205,11 +185,3 @@ class FakeChatGPTChessBot:
             "is_illegal": is_illegal,
             "message": reply
         }
-
-
-# Quick terminal test
-if __name__ == "__main__":
-    bot = FakeChatGPTChessBot(chaos_rate=0.35)
-    print(bot.respond("What is the biggest fish in the world?")["message"])
-    print(bot.respond("e4")["message"])
-    print(bot.respond("Nf3")["message"])
