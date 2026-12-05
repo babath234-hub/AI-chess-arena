@@ -13,7 +13,10 @@ import chess
 
 app = Flask(__name__)
 
+arena_fake_bot = fake_chatgpt_bot.FakeChatGPTChessBot(chaos_rate=0.30)
+
 PROVIDERS = {
+    "Fake ChatGPT (Free)": {"key": None, "model_env": None, "model": "fake-chatgpt-4o"},
     "OpenAI": {"key": "OPENAI_API_KEY", "model_env": "OPENAI_MODEL", "model": "gpt-5.4-mini"},
     "Google Gemini": {"key": "GEMINI_API_KEY", "model_env": "GEMINI_MODEL", "model": "gemini-3.5-flash-lite"},
     "Groq": {"key": "GROQ_API_KEY", "model_env": "GROQ_MODEL", "model": "llama-3.3-70b-versatile"},
