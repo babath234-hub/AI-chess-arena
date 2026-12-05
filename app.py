@@ -13,7 +13,7 @@ app = Flask(__name__)
 
 PROVIDERS = {
     "OpenAI": {"key": "OPENAI_API_KEY", "model_env": "OPENAI_MODEL", "model": "gpt-5.4-mini"},
-    "Google Gemini": {"key": "GEMINI_API_KEY", "model_env": "GEMINI_MODEL", "model": "gemini-2.5-flash"},
+    "Google Gemini": {"key": "GEMINI_API_KEY", "model_env": "GEMINI_MODEL", "model": "gemini-3.5-flash-lite"},
     "Groq": {"key": "GROQ_API_KEY", "model_env": "GROQ_MODEL", "model": "llama-3.3-70b-versatile"},
     "OpenRouter": {"key": "OPENROUTER_API_KEY", "model_env": "OPENROUTER_MODEL", "model": "openai/gpt-oss-20b:free"},
     "Cloudflare Workers AI": {"key": "CLOUDFLARE_API_TOKEN", "model_env": "CLOUDFLARE_MODEL", "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"},
