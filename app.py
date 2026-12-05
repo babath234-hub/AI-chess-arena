@@ -169,6 +169,16 @@ def apply_ai_move(board, color, raw):
     }
 
 
+def board_from_fen(board_fen):
+    rows = []
+    for rank in board_fen.split("/"):
+        row = ""
+        for char in rank:
+            row += "." * int(char) if char.isdigit() else char
+        rows.append(row)
+    return rows
+
+
 def compress_rank(rank):
     result, empty = "", 0
     for piece in rank:
@@ -215,7 +225,7 @@ def start_game():
     game_id = secrets.token_urlsafe(20)
     GAMES[game_id] = {
         "mode": mode, "white": white, "black": black, "turn": "w",
-        "board": START_BOARD.copy(), "moves": [], "chats": {},
+        "board": START_BOARD.copy(), "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "moves": [], "chats": {},
         "created": time.time(), "finished": False,
     }
     return jsonify({
@@ -244,9 +254,8 @@ def human_move():
     if piece == "." or piece.islower():
         return jsonify({"error": "Select one of your own White pieces."}), 400
 
-    fen = "/".join(compress_rank(rank) for rank in board) + " w - - 0 1"
     try:
-        legal_board = chess.Board(fen)
+        legal_board = chess.Board(game["fen"])
         uci = source + target + ("q" if piece.lower() == "p" and target[1] in ("1", "8") else "")
         move = chess.Move.from_uci(uci)
         if move not in legal_board.legal_moves:
@@ -254,10 +263,11 @@ def human_move():
     except ValueError:
         return jsonify({"error": "The current AI-created position cannot be checked for a legal human move."}), 400
 
-    if piece.lower() == "p" and target[1] in ("1", "8"):
-        piece = "Q"
-    board[tr] = board[tr][:tc] + piece + board[tr][tc + 1:]
-    board[sr] = board[sr][:sc] + "." + board[sr][sc + 1:]
+    legal_board.push(move)
+    game["fen"] = legal_board.fen()
+    game["board"] = board_from_fen(legal_board.board_fen())
+    board = game["board"]
+    piece = board[tr][tc]
     game["moves"].append({
         "side": "w", "from": source, "to": target,
         "piece": piece.upper(), "created": False, "provider": "You",
@@ -293,6 +303,7 @@ def ai_turn():
         return jsonify({"error": str(exc)}), 502
 
     chat.append({"role": "assistant", "content": raw})
+    game["fen"] = "/".join(compress_rank(rank) for rank in game["board"]) + (" b " if color == "w" else " w ") + "- - 0 1"
     move.update({"side": color, "provider": provider})
     game["moves"].append(move)
     game["turn"] = "b" if color == "w" else "w"
