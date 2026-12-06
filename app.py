@@ -258,6 +258,15 @@ def start_game():
     })
 
 
+def king_capture_winner(board):
+    flat = "".join(board)
+    if "k" not in flat:
+        return "White"
+    if "K" not in flat:
+        return "Black"
+    return None
+
+
 @app.post("/api/game/human-move")
 def human_move():
     body = request.get_json(force=True)
@@ -275,8 +284,25 @@ def human_move():
     sr, sc = square_index(source)
     tr, tc = square_index(target)
     piece = board[sr][sc]
+    target_piece = board[tr][tc]
     if piece == "." or piece.islower():
         return jsonify({"error": "Select one of your own White pieces."}), 400
+
+    # If the target square holds Black's king ('k'), allow the capture directly!
+    if target_piece == "k":
+        moved_piece = "Q" if piece == "P" and target[1] == "8" else piece
+        board[tr] = board[tr][:tc] + moved_piece + board[tr][tc + 1:]
+        board[sr] = board[sr][:sc] + "." + board[sr][sc + 1:]
+        game["fen"] = "/".join(compress_rank(rank) for rank in board) + " b - - 0 1"
+        game["moves"].append({
+            "side": "w", "from": source, "to": target,
+            "piece": moved_piece.upper(), "created": False, "provider": "You",
+        })
+        game["finished"] = True
+        return jsonify({
+            "board": board, "turn": "b", "moves": game["moves"],
+            "finished": True, "winner": "White",
+        })
 
     try:
         legal_board = chess.Board(game["fen"])
@@ -296,8 +322,17 @@ def human_move():
         "side": "w", "from": source, "to": target,
         "piece": piece.upper(), "created": False, "provider": "You",
     })
+
+    winner = king_capture_winner(board)
+    if winner:
+        game["finished"] = True
+        return jsonify({
+            "board": board, "turn": "b", "moves": game["moves"],
+            "finished": True, "winner": winner,
+        })
+
     game["turn"] = "b"
-    return jsonify({"board": board, "turn": "b", "moves": game["moves"]})
+    return jsonify({"board": board, "turn": "b", "moves": game["moves"], "finished": False})
 
 
 @app.post("/api/game/ai-turn")
@@ -331,12 +366,14 @@ def ai_turn():
     move.update({"side": color, "provider": provider})
     game["moves"].append(move)
     game["turn"] = "b" if color == "w" else "w"
-    if len(game["moves"]) >= 200:
+
+    winner = king_capture_winner(game["board"])
+    if winner or len(game["moves"]) >= 200:
         game["finished"] = True
 
     return jsonify({
-        "board": game["board"], "turn": game["turn"], "move": move,
-        "moves": game["moves"], "finished": game["finished"],
+        "board": game["board"], "turn": "game["turn"]" if False else game["turn"], "move": move,
+        "moves": game["moves"], "finished": game["finished"], "winner": winner,
     })
 
 
