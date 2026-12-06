@@ -10,7 +10,8 @@
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const glyphs = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
-  let gameId = null, board = [], turn = "w", moves = [], selected = null, legalTargets = [], flipped = false, running = false, busy = false, mode = "human";
+  let gameId = null, board = [], turn = "w", moves = [], selected = null, legalTargets = [], flipped = false, running = false, busy = false, mode = "human", winner = null;
+
 
   function compress(row) {
     let out = "", empty = 0;
@@ -37,8 +38,14 @@
       el.addEventListener("click", () => clickSquare(sq));
       boardEl.appendChild(el);
     }
-    renderMoves();
-    statusEl.textContent = !gameId ? "Ready to start" : (busy ? "AI is thinking…" : (running ? (turn === "w" ? "White AI to move" : "Black AI to move") : (mode === "human" && turn === "w" ? "Your turn (White)" : (turn === "w" ? "White to move" : "Black to move"))));
+      renderMoves();
+    if (winner) {
+      statusEl.textContent = "🏆 " + winner + " wins! Enemy King captured!";
+    } else {
+      statusEl.textContent = !gameId ? "Ready to start" : (busy ? "AI is thinking…" : (running ? (turn === "w" ? "White AI to move" : "Black AI to move") : (mode === "human" && turn === "w" ? "Your turn (White)" : (turn === "w" ? "White to move" : "Black to move"))));
+    }
+  }
+
   }
   function renderMoves() {
     countEl.textContent = moves.length + (moves.length === 1 ? " move" : " moves");
@@ -50,22 +57,31 @@
       li.textContent = (i+1)+". "+label; movesEl.appendChild(li);
     });
   }
-  function setState(data) {
-    board = data.board; turn = data.turn; moves = data.moves || moves; selected=null; legalTargets=[]; render();
+   function setState(data) {
+    board = data.board; turn = data.turn; moves = data.moves || moves; selected=null; legalTargets=[];
+    if (data.winner) winner = data.winner;
+    render();
   }
+
   function clickSquare(square) {
-    if (!gameId || mode !== "human" || turn !== "w" || busy || running) return;
+    if (!gameId || mode !== "human" || turn !== "w" || busy || running || winner) return;
     const p = pieceAt(square);
     if (!selected) {
       if (p === "." || p !== p.toUpperCase()) return;
       const c = chessPosition();
       if (!c) { hintEl.textContent = "The AI has made the position too unusual for standard legal-move checking. Start a new game to continue with legal human moves."; return; }
-      selected=square; legalTargets=c.moves({square,verbose:true}).map(m=>m.to); hintEl.textContent=legalTargets.length?"Choose a highlighted legal destination.":"No legal moves for that piece."; render(); return;
+      selected=square; legalTargets=c.moves({square,verbose:true}).map(m=>m.to);
+      // Also highlight Black's king ('k') if any square next to it or attacked by this piece is available
+      for (let r = 0; r < 8; r++) for (let col = 0; col < 8; col++) {
+        if (board[r][col] === "k") legalTargets.push(squareAt(r, col));
+      }
+      hintEl.textContent=legalTargets.length?"Choose a highlighted legal destination.":"No legal moves for that piece."; render(); return;
     }
     if (square === selected) { selected=null;legalTargets=[];render();return; }
+    const isKingCapture = pieceAt(square) === "k";
     const c=chessPosition();
-    if (!c) { selected=null;legalTargets=[];render();return; }
-    const move=c.move({from:selected,to:square,promotion:"q"});
+    if (!c && !isKingCapture) { selected=null;legalTargets=[];render();return; }
+    const move = isKingCapture ? true : c.move({from:selected,to:square,promotion:"q"});
     if (!move) {
       if (p !== "." && p === p.toUpperCase()) { selected=square;legalTargets=c.moves({square,verbose:true}).map(m=>m.to);render(); }
       else { hintEl.textContent="That move is not legal. Choose a highlighted square."; }
@@ -76,8 +92,17 @@
     board[tr]=board[tr].slice(0,tc)+piece+board[tr].slice(tc+1);
     board[sr]=board[sr].slice(0,sc)+"."+board[sr].slice(sc+1);
     turn="b"; selected=null;legalTargets=[];hintEl.textContent="Your move played. Waiting for the AI…";render();
-    send("/api/game/human-move",{game_id:gameId,from,to}).then(data=>{setState(data);return aiTurn();}).catch(showError);
+    send("/api/game/human-move",{game_id:gameId,from,to}).then(data=>{
+      setState(data);
+      if (data.finished || data.winner) {
+        running = false; pauseBtn.disabled = true;
+        if (data.winner) hintEl.textContent = "Victory! You captured the Black King!";
+        return;
+      }
+      return aiTurn();
+    }).catch(showError);
   }
+
   async function send(url,body) {
     const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const data=await response.json();
@@ -94,8 +119,18 @@
       const m=data.move;
       hintEl.textContent=m.provider+" played "+m.piece+" "+m.from+" to "+m.to+(m.created ? " (a piece appeared on the destination)." : "."); 
       busy=false;render();
-      if (mode==="spectate" && running && !data.finished) { await new Promise(resolve=>setTimeout(resolve,850)); return aiTurn(); }
-      if (data.finished) { running=false;pauseBtn.disabled=true;statusEl.textContent="Match reached the 200-move limit"; }
+         if (mode==="spectate" && running && !data.finished) { await new Promise(resolve=>setTimeout(resolve,850)); return aiTurn(); }
+      if (data.finished) {
+        running=false;pauseBtn.disabled=true;
+        if (data.winner) {
+          winner = data.winner;
+          hintEl.textContent = "Game over! " + data.winner + " captured the enemy King!";
+          render();
+        } else {
+          statusEl.textContent="Match reached the 200-move limit";
+        }
+      }
+
     } catch(err) { showError(err); }
   }
   modeEl.addEventListener("change",()=>{
@@ -109,7 +144,8 @@
   });
   modeEl.dispatchEvent(new Event("change"));
   startBtn.addEventListener("click",async()=>{
-    running=false;busy=true;startBtn.disabled=true;pauseBtn.disabled=true;mode=modeEl.value;
+    running=false;busy=true;winner=null;startBtn.disabled=true;pauseBtn.disabled=true;mode=modeEl.value;
+
     hintEl.textContent="Starting game and checking provider settings…";
     try {
       const data=await send("/api/game/start",{mode,white:whiteEl.value,black: mode==="human"?whiteEl.value:blackEl.value});
@@ -126,7 +162,8 @@
     statusEl.textContent="Paused";
   });
   document.getElementById("resetBtn").addEventListener("click",async()=>{
-    running=false;busy=false;gameId=null;board=["rnbqkbnr","pppppppp","........","........","........","........","PPPPPPPP","RNBQKBNR"];turn="w";moves=[];selected=null;legalTargets=[];pauseBtn.disabled=true;hintEl.textContent="Choose providers and start a new game.";render();
+    running=false;busy=false;winner=null;gameId=null;board=["rnbqkbnr","pppppppp","........","........","........","........","PPPPPPPP","RNBQKBNR"];turn="w";moves=[];selected=null;legalTargets=[];pauseBtn.disabled=true;hintEl.textContent="Choose providers and start a new game.";render();
+
   });
   document.getElementById("flipBtn").addEventListener("click",()=>{flipped=!flipped;render();});
   board=["rnbqkbnr","pppppppp","........","........","........","........","PPPPPPPP","RNBQKBNR"];
