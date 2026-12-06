@@ -194,6 +194,15 @@ def board_from_fen(board_fen):
     return rows
 
 
+def king_capture_winner(board):
+    flat = "".join(board)
+    has_white_king = "K" in flat
+    has_black_king = "k" in flat
+    if not has_black_king:
+        return "White"
+    if not has_white_king:
+        return "Black"
+    return None
 def compress_rank(rank):
     result, empty = "", 0
     for piece in rank:
