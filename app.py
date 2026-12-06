@@ -372,7 +372,8 @@ def ai_turn():
         game["finished"] = True
 
     return jsonify({
-        "board": game["board"], "turn": "game["turn"]" if False else game["turn"], "move": move,
+"board": game["board"], "turn": game["turn"], "move": move,
+
         "moves": game["moves"], "finished": game["finished"], "winner": winner,
     })
 
